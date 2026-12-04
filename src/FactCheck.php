@@ -13,6 +13,12 @@ final class FactCheck
 {
     private const PRICE_WORDS = ['price', 'prices', 'priced', 'discount', 'discounts', 'discounted', 'sale', 'in stock', 'free delivery'];
 
+    /** Words that may sit right before an amount: "Rs500", "USD20". */
+    private const CURRENCY_PREFIXES = [
+        'RS', 'INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'AED', 'SAR', 'JPY', 'CNY', 'CHF', 'ZAR',
+        'HKD', 'MYR', 'LKR', 'NPR', 'BDT', 'PKR',
+    ];
+
     /**
      * @param list<string> $removed Contact details the cleaner removed.
      *
@@ -96,15 +102,28 @@ final class FactCheck
     /**
      * Numbers: digits with an optional decimal point or comma.
      *
+     * Digits glued to the end of a word ("iPhone16", "PS5", "M8") are part
+     * of a name and are skipped, unless the word is a currency code
+     * ("Rs500", "USD20") or an "x" between two numbers ("10x20"). Digits
+     * followed by letters ("10km", "5G") are still numbers.
+     *
      * @return list<string>
      */
     public static function numbers(string $text): array
     {
-        if (preg_match_all('/\d+(?:[.,]\d+)*/u', Text::decode($text), $m) === 0) {
+        if (preg_match_all('/(?:(?<=\d)[xX]|(\p{L}+))?(\d+(?:[.,]\d+)*)/u', Text::decode($text), $m, PREG_SET_ORDER) === 0) {
             return [];
         }
+        $out = [];
+        foreach ($m as $match) {
+            $prefix = $match[1];
+            if ($prefix !== '' && !in_array(strtoupper($prefix), self::CURRENCY_PREFIXES, true)) {
+                continue;
+            }
+            $out[] = $match[2];
+        }
 
-        return array_values(array_unique($m[0]));
+        return array_values(array_unique($out));
     }
 
     public static function matchesPhrase(string $text, string $phrase, bool $caseSensitive = false): bool

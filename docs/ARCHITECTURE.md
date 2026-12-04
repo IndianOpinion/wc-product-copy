@@ -242,6 +242,12 @@ setting or the site locale.
     is never written again from that draft, so its undo value is the text
     from before the first accept. Replacing a manual field needs
     `replace` to be exactly `true`.
+30. **Numbers inside names.** For `unverified_number`, digits glued to the
+    end of a word ("iPhone16", "PS5", "M8") belong to a name and are not
+    read as numbers, either in the copy or in the facts. A name in the
+    title therefore cannot vouch for the same digits used as a quantity
+    elsewhere. Amounts after a currency code ("Rs500", "USD20") or symbol
+    ("₹500"), numbers with units ("10km", "5G") and "10x20" stay checked.
 
 ## Performance
 

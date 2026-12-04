@@ -78,6 +78,31 @@ final class CheckTest extends TestCase
         $this->assertArrayNotHasKey('25', array_flip($byCode['unverified_number']), '25 is in a fact value.');
     }
 
+    /** Case 42: digits glued to the end of a word are part of a name, not a number. */
+    public function testDigitsGluedToAWordAreNotNumbers(): void
+    {
+        $this->assertSame([], FactCheck::numbers('iPhone16 case for the PS5 and Galaxy S24'));
+        $this->assertSame([], FactCheck::numbers('H2O resistant, M8 bolts, model X200'));
+        $this->assertSame(['500', '20', '450'], FactCheck::numbers('Rs500, ₹500, INR500, USD20 or Rs.450'));
+        $this->assertSame(['10', '5', '4'], FactCheck::numbers('Range 10km, 5G and 4K'));
+        $this->assertSame(['10', '20', '30', '1.5'], FactCheck::numbers('Box 10x20x30 cm, cable 1.5m'));
+    }
+
+    /** Case 42: a model name neither raises a false flag nor hides a real one. */
+    public function testModelNamesDoNotRaiseOrHideUnverifiedNumbers(): void
+    {
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('Leather case for iPhone16', [new Fact('F1', 'attribute:material', 'Material', 'Leather')]);
+
+        $flags = (new FactCheck())->field('description', '<p>A slim leather case for the iPhone16 that also fits a PS5 controller.</p>', $facts, $settings, [], '');
+        $this->assertSame([], array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number')));
+
+        $flags = (new FactCheck())->field('description', '<p>A leather case for the iPhone16 that lasts 16 years.</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['16'], $unverified[0]['detail'] ?? [], 'The 16 in the title is a name and cannot vouch for "16 years".');
+    }
+
     public function testBlockedPhrasesFilterAddsPhrases(): void
     {
         add_filter('product_copy_blocked_phrases', static fn (array $p): array => array_merge($p, ['artisan']));
