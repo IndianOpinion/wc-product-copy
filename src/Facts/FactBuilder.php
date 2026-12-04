@@ -103,8 +103,12 @@ final class FactBuilder
             if ($label === '' || $value === '') {
                 continue;
             }
-            if (self::forbidden($key, $label)) {
+            if (self::forbidden($key, $label, $value)) {
                 $this->log->add('fact_dropped', $productId, 'forbidden:' . $key);
+                continue;
+            }
+            if (self::looksLikePriceOrStock($value)) {
+                $this->log->add('fact_dropped', $productId, 'price_or_stock:' . $key);
                 continue;
             }
             if (Text::containsUrl($value) || Text::containsEmail($value) || Text::containsUrl($label) || Text::containsEmail($label)) {
@@ -139,19 +143,87 @@ final class FactBuilder
         return Text::cut(Text::plain($value), self::MAX_VALUE);
     }
 
-    private static function forbidden(string $key, string $label): bool
+    /**
+     * A fact is forbidden by its key, by a label that is exactly one of the
+     * forbidden names, by a label about stock levels, or by a label about
+     * price whose value carries a number.
+     */
+    private static function forbidden(string $key, string $label, string $value): bool
     {
         $key = (string) preg_replace('/^(attribute|meta|custom)[:_]/', '', $key);
         if (in_array($key, self::FORBIDDEN_KEYS, true)) {
             return true;
         }
-        $label = strtolower((string) preg_replace('/[^a-z ]/i', ' ', $label));
-        $label = trim((string) preg_replace('/\s+/', ' ', $label));
+        $words = self::words($label);
+        $joined = implode(' ', $words);
 
-        $words = 'price|prices|cost|stock|stock status|stock quantity|in stock|quantity in stock|shipping class|tax class|tax status'
+        $names = 'price|prices|cost|stock|stock status|stock quantity|in stock|quantity in stock|shipping class|tax class|tax status'
             . '|reviews?|ratings?|average rating|customer reviews?|orders?|url|link|description|short description';
+        if (preg_match('/^(regular |sale |current |our )?(' . $names . ')$/', $joined) === 1) {
+            return true;
+        }
 
-        return preg_match('/^(regular |sale |current |our )?(' . $words . ')$/', $label) === 1;
+        // Stock levels: "Stock level", "Units left", "Inventory count".
+        $stock = '/\b(inventory|out of stock|in stock|on hand'
+            . '|stock (level|levels|count|left|remaining|available|availability|qty|quantity|status|units)'
+            . '|(units|qty|quantity|items|pieces) (left|remaining|in stock|available))\b/';
+        if (preg_match($stock, $joined) === 1) {
+            return true;
+        }
+
+        // Price talk with an amount: "Discounted price", "MRP", "Price in INR".
+        // A price word in the key counts too. Without a digit in the value,
+        // a label such as "Price range of accessories: Budget to premium"
+        // is kept; it states no amount that can go stale.
+        $priceWords = ['price', 'prices', 'pricing', 'priced', 'mrp', 'msrp', 'rrp', 'cost', 'costs',
+            'discount', 'discounts', 'discounted'];
+        $keyWords = preg_split('/[^a-z]+/', $key, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (array_intersect($priceWords, array_merge($words, $keyWords)) !== [] && preg_match('/\d/u', $value) === 1) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Lower-case letter words of a label. Dots are removed first, so
+     * "M.R.P." reads as "mrp".
+     *
+     * @return list<string>
+     */
+    private static function words(string $label): array
+    {
+        $label = mb_strtolower(str_replace('.', '', $label), 'UTF-8');
+
+        return preg_split('/[^\p{L}]+/u', $label, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * A value that states an amount of money or a stock level, whatever its
+     * label: "₹499", "49.99 €", "Rs. 450", "INR 499", "499 rupees", "499/-",
+     * "20% off", "In stock", "Only 3 left". Currency codes are matched in capitals and
+     * "Rs" in its usual spelling, so "RS 232" and "5 pounds" are not money.
+     */
+    private static function looksLikePriceOrStock(string $value): bool
+    {
+        $amount = '\d[\d.,]*';
+        $codes = 'INR|USD|EUR|GBP|AUD|CAD|NZD|SGD|AED|SAR|JPY|CNY|CHF|ZAR|HKD|MYR|LKR|NPR|BDT|PKR';
+        $patterns = [
+            '/\p{Sc}\s?' . $amount . '|' . $amount . '\s?\p{Sc}/u',
+            '/(?<![\p{L}\p{N}])(?:' . $codes . '|Rs\.?)\s?' . $amount . '/u',
+            '/' . $amount . '\s?(?:' . $codes . ')(?![\p{L}\p{N}])/u',
+            '/' . $amount . '\s?(?:rupees?|paise|dollars?|euros?|cents?)(?![\p{L}])/iu',
+            '/' . $amount . '\s?\/-/u',
+            '/\d+(?:[.,]\d+)?\s?% off(?![\p{L}])/iu',
+            '/(?<![\p{L}])(?:in stock|out of stock|sold out|back ?order(?:ed)?|only \d+ left|\d+ (?:units?|pcs|pieces|items?) (?:left|remaining|in stock))(?![\p{L}])/iu',
+        ];
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $value) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

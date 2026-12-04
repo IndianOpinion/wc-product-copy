@@ -242,6 +242,18 @@ setting or the site locale.
     is never written again from that draft, so its undo value is the text
     from before the first accept. Replacing a manual field needs
     `replace` to be exactly `true`.
+30. **Price and stock facts from filters.** The filter output is checked in
+    three ways. A label that is exactly a forbidden name ("Price", "In
+    stock") is dropped, as in 0.1.0. A label about stock levels ("Stock
+    level", "Units left", "Inventory") is dropped whatever its value. A
+    label or key with a price word ("Discounted price", "MRP", "Price in
+    INR") is dropped when its value holds a digit, so "Price range of
+    accessories: Budget to premium" is kept: it states no amount that can
+    go stale. Separately, any value that states an amount of money or a
+    stock level ("₹499", "Rs. 450", "INR 499", "499/-", "20% off", "Only 3
+    left") is dropped whatever its label, logged as `price_or_stock`.
+    Currency codes match in capitals only and "pounds" is not read as
+    money, so "RS 232" and "5 pounds" survive.
 
 ## Performance
 

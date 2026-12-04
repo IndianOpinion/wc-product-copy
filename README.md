@@ -129,7 +129,10 @@ product**.
    brands, product type, category paths, attributes (term names, never
    slugs), weight and dimensions, tags, and codes if enabled. Prices, stock,
    shipping, tax, reviews, orders, customers, URLs and the current
-   descriptions are never sent, even if a filter adds them.
+   descriptions are never sent, even if a filter adds them. Filter output
+   is checked by key, by label words ("MRP", "Selling price", "Stock
+   level") and by the shape of the value (an amount such as "₹499" or
+   "Rs. 450", or "Only 3 left"), and each dropped fact is logged.
 2. **Eligibility.** A field is written only when it is empty, or when it
    holds text this plugin accepted earlier and you ask to regenerate it.
    Anything else is a person's text and is never touched.

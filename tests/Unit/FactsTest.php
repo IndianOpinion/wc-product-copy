@@ -136,6 +136,76 @@ final class FactsTest extends TestCase
         $this->assertNotEmpty($log);
     }
 
+    /** Test 5 (case 5): ordinary price and stock labels, and amounts in a value. */
+    public function testFilterCannotAddPriceOrStockUnderOtherLabels(): void
+    {
+        $id = $this->product();
+        add_filter('product_copy_facts', static function (array $facts): array {
+            $facts[] = ['key' => 'custom', 'label' => 'Discounted price', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'MRP', 'value' => '₹999'];
+            $facts[] = ['key' => 'custom', 'label' => 'M.R.P.', 'value' => '999'];
+            $facts[] = ['key' => 'custom', 'label' => 'Price in INR', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'Selling price', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'Offer', 'value' => 'Only ₹499 today, was ₹999'];
+            $facts[] = ['key' => 'custom', 'label' => 'Stock level', 'value' => '42 units'];
+            $facts[] = ['key' => 'custom', 'label' => 'Units left', 'value' => 'Only 3 left in stock'];
+            $facts[] = ['key' => 'custom', 'label' => 'Deal', 'value' => 'Rs. 450 this week'];
+            $facts[] = ['key' => 'custom', 'label' => 'Launch', 'value' => '499/- for the first week'];
+            $facts[] = ['key' => 'custom', 'label' => 'Note', 'value' => 'USD 20 cheaper than last year'];
+            $facts[] = ['key' => 'discounted_price', 'label' => 'Today', 'value' => '399'];
+            $facts[] = ['key' => 'custom', 'label' => 'Festival', 'value' => '20% off until Sunday'];
+
+            return $facts;
+        }, 10, 2);
+
+        $list = $this->facts($id);
+        $labels = array_map(static fn ($f) => $f->label, $list->facts);
+
+        foreach (['Discounted price', 'MRP', 'M.R.P.', 'Price in INR', 'Selling price', 'Offer', 'Stock level', 'Units left', 'Deal', 'Launch', 'Note', 'Today', 'Festival'] as $label) {
+            $this->assertNotContains($label, $labels, $label . ' must be dropped.');
+        }
+        $events = array_map(static fn ($r) => $r['event'], (new Log())->all());
+        $this->assertCount(13, array_keys($events, 'fact_dropped', true));
+    }
+
+    /** Test 5 (case 5): legitimate facts that only look like price or stock survive. */
+    public function testFactsThatOnlyLookLikePriceOrStockAreKept(): void
+    {
+        $id = $this->product();
+        add_filter('product_copy_facts', static function (array $facts): array {
+            $facts[] = ['key' => 'custom', 'label' => 'Colour', 'value' => 'Oak brown'];
+            $facts[] = ['key' => 'custom', 'label' => 'Price range of accessories', 'value' => 'Budget to premium'];
+            $facts[] = ['key' => 'custom', 'label' => 'Paper stock', 'value' => '300 gsm card'];
+            $facts[] = ['key' => 'custom', 'label' => 'Interface', 'value' => 'RS 232 serial port'];
+            $facts[] = ['key' => 'custom', 'label' => 'Weight', 'value' => '5 pounds'];
+            $facts[] = ['key' => 'custom', 'label' => 'Pack size', 'value' => '42 units'];
+            $facts[] = ['key' => 'custom', 'label' => 'Network', 'value' => '5G and Wi-Fi 6'];
+            $facts[] = ['key' => 'custom', 'label' => 'Offer', 'value' => 'Gift wrapping on request'];
+            $facts[] = ['key' => 'custom', 'label' => 'Launch offer', 'value' => '2 year warranty included'];
+            $facts[] = ['key' => 'custom', 'label' => 'Running cost note', 'value' => 'Uses little power'];
+
+            return $facts;
+        }, 10, 2);
+
+        $values = array_map(static fn ($f) => $f->label . '=' . $f->value, $this->facts($id)->facts);
+
+        $kept = [
+            'Colour=Oak brown',
+            'Price range of accessories=Budget to premium',
+            'Paper stock=300 gsm card',
+            'Interface=RS 232 serial port',
+            'Weight=5 pounds',
+            'Pack size=42 units',
+            'Network=5G and Wi-Fi 6',
+            'Offer=Gift wrapping on request',
+            'Launch offer=2 year warranty included',
+            'Running cost note=Uses little power',
+        ];
+        foreach ($kept as $pair) {
+            $this->assertContains($pair, $values);
+        }
+    }
+
     /** Test 6 (case 6). */
     public function testLongMultibyteValueIsCutDuplicatesDroppedAndSixtyFirstCounted(): void
     {

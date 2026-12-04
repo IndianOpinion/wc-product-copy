@@ -6,6 +6,14 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Facts added through `product_copy_facts` under ordinary price or stock
+  labels ("Discounted price", "MRP", "Price in INR", "Stock level") or with
+  an amount in the value ("Only ₹499 today") are now dropped and logged,
+  as the README promises. Before, only exact labels such as "Price" or a
+  forbidden key were caught (#5).
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
