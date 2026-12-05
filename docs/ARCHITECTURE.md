@@ -242,7 +242,26 @@ setting or the site locale.
     is never written again from that draft, so its undo value is the text
     from before the first accept. Replacing a manual field needs
     `replace` to be exactly `true`.
-30. **Numbers inside names.** For `unverified_number`, digits glued to the
+30. **Price and stock facts.** Every fact, from the store or a filter, is
+    checked in three ways, on a best-effort basis for the forms listed.
+    A label that is exactly a forbidden name ("Price", "In stock") is
+    dropped, as in 0.1.0. A label about stock levels ("Stock level",
+    "Units left", "Inventory", "Inventory count", but not "Inventory
+    type") is dropped whatever its value. A label or key with a price word
+    ("Discounted price", "MRP", "Price in INR", "कीमत", "मूल्य", "दाम",
+    "Prix", "Precio", "価格", "价格", "가격", key `unitCost`) is dropped
+    when its value holds a digit, so "Price range of accessories: Budget
+    to premium" is kept: it states no amount that can go stale.
+    Separately, any value that states an amount of money or a stock level
+    ("₹499", "Rs. 450", "rs 499", "INR 499", "inr 499", "Re 1", "Tk 500",
+    "रु 499", "499/-", "20% off", "20 percent off", "Flat 20%", "Only 3
+    left", "3 left", "Limited stock", "Few units remaining") is dropped
+    whatever its label, logged as `price_or_stock`. SAR, CAD and AED are also a unit and
+    common abbreviations, so they count as money only when no word
+    follows the amount ("AED 499" is dropped, "SAR 1.2 W/kg" and "CAD
+    2024 drawings" are kept). "RS 232" (and 422, 423, 485) in capitals is
+    a serial port, and "5 pounds" is a weight; both survive.
+31. **Numbers inside names.** For `unverified_number`, digits glued to the
     end of a word in a script that puts spaces between words ("iPhone16",
     "PS5", "M8", "PM2.5") belong to a name and are not read as numbers,
     either in the copy or in the facts. The whole glued run is skipped,
