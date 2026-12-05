@@ -243,11 +243,17 @@ setting or the site locale.
     from before the first accept. Replacing a manual field needs
     `replace` to be exactly `true`.
 30. **Numbers inside names.** For `unverified_number`, digits glued to the
-    end of a word ("iPhone16", "PS5", "M8") belong to a name and are not
-    read as numbers, either in the copy or in the facts. A name in the
-    title therefore cannot vouch for the same digits used as a quantity
-    elsewhere. Amounts after a currency code ("Rs500", "USD20") or symbol
-    ("₹500"), numbers with units ("10km", "5G") and "10x20" stay checked.
+    end of a word in a script that puts spaces between words ("iPhone16",
+    "PS5", "M8", "PM2.5") belong to a name and are not read as numbers,
+    either in the copy or in the facts. The whole glued run is skipped,
+    decimal or comma part included; a space, or a comma followed by a
+    figure with a unit ("iPhone16,256GB"), ends it. A name in the title
+    therefore cannot vouch for the same digits used as a quantity
+    elsewhere. In Chinese, Japanese, Korean, Thai and similar scripts a
+    digit next to a character is a number ("容量256GB" gives 256). Amounts
+    after a currency short form ("Rs500", "USD20", "Re1", "Tk500",
+    "रु500") or symbol ("₹500"), numbers with units ("10km", "5G") and
+    "10x20" stay checked.
 
 ## Performance
 

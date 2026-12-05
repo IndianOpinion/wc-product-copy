@@ -88,6 +88,40 @@ final class CheckTest extends TestCase
         $this->assertSame(['10', '20', '30', '1.5'], FactCheck::numbers('Box 10x20x30 cm, cable 1.5m'));
     }
 
+    /**
+     * Case 42: only scripts that put spaces between words glue digits to a
+     * name. Next to Chinese, Japanese, Korean or Thai characters a digit run
+     * is a number, and a comma then a figure with a unit ends a name.
+     */
+    public function testGluedDigitsInScriptsWithoutSpacesAreNumbers(): void
+    {
+        $this->assertSame(['256'], FactCheck::numbers('容量256GB'));
+        $this->assertSame(['1.5'], FactCheck::numbers('重さ1.5kg'));
+        $this->assertSame(['100'], FactCheck::numbers('共有100人'));
+        $this->assertSame(['100'], FactCheck::numbers('총100명'));
+        $this->assertSame(['500'], FactCheck::numbers('ราคา500บาท'));
+        $this->assertSame(['256'], FactCheck::numbers('iPhone16,256GB'));
+        $this->assertSame([], FactCheck::numbers('PM2.5 filter, model G20,000'));
+        $this->assertSame(['1', '500', '5000'], FactCheck::numbers('Re1, Tk500, Rp5000, रु500'));
+        $this->assertSame(['500'], FactCheck::numbers('रू500'));
+
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('ノートパソコン', [new Fact('F1', 'attribute:storage', '容量', '容量256GB')]);
+        $flags = (new FactCheck())->field('description', '<p>容量512GBのモデルです。</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['512'], $unverified[0]['detail'] ?? [], 'A wrong capacity in Japanese copy is flagged.');
+    }
+
+    /** Case 42: the name pattern stays linear on long runs of letters. */
+    public function testLongLetterRunIsFast(): void
+    {
+        $start = microtime(true);
+        $this->assertSame(['42'], FactCheck::numbers(str_repeat('一', 20000) . ' 42'));
+        $this->assertSame([], FactCheck::numbers(str_repeat('a', 20000) . '1'));
+        $this->assertLessThan(0.5, microtime(true) - $start);
+    }
+
     /** Case 42: a model name neither raises a false flag nor hides a real one. */
     public function testModelNamesDoNotRaiseOrHideUnverifiedNumbers(): void
     {

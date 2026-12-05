@@ -8,11 +8,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The `unverified_number` flag no longer reads digits glued to a word as
-  numbers, so product names such as "iPhone16" or "PS5" raise no false
-  flag, and a name in the facts no longer hides the same digits used as a
-  quantity in the copy. Amounts such as "Rs500" or "₹500" and numbers with
-  units such as "10km" or "5G" are still checked.
+- The `unverified_number` flag no longer reads digits glued to a word in
+  a spaced script as numbers, so product names such as "iPhone16", "PS5"
+  or "PM2.5" raise no false flag, and a name in the facts no longer hides
+  the same digits used as a quantity in the copy. Amounts such as
+  "Rs500", "Re1", "रु500" or "₹500", numbers with units such as "10km" or
+  "5G", and digits next to Chinese, Japanese, Korean or Thai characters
+  ("容量256GB") are still checked.
 
 ## [0.1.0] - 2026-11-18
 

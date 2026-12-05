@@ -13,11 +13,23 @@ final class FactCheck
 {
     private const PRICE_WORDS = ['price', 'prices', 'priced', 'discount', 'discounts', 'discounted', 'sale', 'in stock', 'free delivery'];
 
-    /** Words that may sit right before an amount: "Rs500", "USD20". */
+    /**
+     * Short forms that may sit right before an amount: "Rs500", "USD20",
+     * "रु500". Matched case-insensitively and only at the start of a word.
+     */
     private const CURRENCY_PREFIXES = [
-        'RS', 'INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'AED', 'SAR', 'JPY', 'CNY', 'CHF', 'ZAR',
-        'HKD', 'MYR', 'LKR', 'NPR', 'BDT', 'PKR',
+        'RS', 'RE', 'TK', 'RP', 'INR', 'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NZD', 'SGD', 'AED', 'SAR', 'JPY', 'CNY', 'CHF', 'ZAR',
+        'HKD', 'MYR', 'LKR', 'NPR', 'BDT', 'PKR', "\u{0930}\u{0941}", "\u{0930}\u{0942}",
     ];
+
+    /**
+     * Scripts written without spaces between words. A digit next to one of
+     * their characters is a number, never part of a name.
+     */
+    private const NO_SPACE = '\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}'
+        . '\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}\p{Tibetan}';
+
+    private static ?string $numberPattern = null;
 
     /**
      * @param list<string> $removed Contact details the cleaner removed.
@@ -102,28 +114,62 @@ final class FactCheck
     /**
      * Numbers: digits with an optional decimal point or comma.
      *
-     * Digits glued to the end of a word ("iPhone16", "PS5", "M8") are part
-     * of a name and are skipped, unless the word is a currency code
-     * ("Rs500", "USD20") or an "x" between two numbers ("10x20"). Digits
-     * followed by letters ("10km", "5G") are still numbers.
+     * Digits glued to the end of a word ("iPhone16", "PS5", "M8", "PM2.5")
+     * are part of a name and are skipped, decimal or comma part included,
+     * so no tail of the name comes back as a number. A comma followed by
+     * digits and a letter ends the name ("iPhone16,256GB" gives 256), and
+     * so does any space. Only scripts that put spaces between words glue
+     * digits to a name: next to Chinese, Japanese, Korean, Thai and similar
+     * characters a digit run is a number ("容量256GB" gives 256).
+     *
+     * Still numbers: an amount after a currency short form that starts a
+     * word ("Rs500", "USD20", "रु500"), an "x" between two numbers ("10x20")
+     * and digits followed by letters ("10km", "5G").
      *
      * @return list<string>
      */
     public static function numbers(string $text): array
     {
-        if (preg_match_all('/(?:(?<=\d)[xX]|(\p{L}+))?(\d+(?:[.,]\d+)*)/u', Text::decode($text), $m, PREG_SET_ORDER) === 0) {
+        if (preg_match_all(self::numberPattern(), Text::decode($text), $m, PREG_SET_ORDER) === 0) {
             return [];
         }
         $out = [];
         foreach ($m as $match) {
-            $prefix = $match[1];
-            if ($prefix !== '' && !in_array(strtoupper($prefix), self::CURRENCY_PREFIXES, true)) {
+            if (isset($match['glued'])) {
                 continue;
             }
-            $out[] = $match[2];
+            $out[] = $match['number'];
         }
 
         return array_values(array_unique($out));
+    }
+
+    /**
+     * Two alternatives, both starting at a digit so the scan stays linear:
+     * a number (nothing glued on its left, a character of a no-space script,
+     * a currency short form that starts a word, or "<digit>x"), or a glued
+     * run after a letter of a spaced script. Each lookbehind branch has a
+     * fixed length, as PCRE2 before 10.43 requires.
+     */
+    private static function numberPattern(): string
+    {
+        if (self::$numberPattern !== null) {
+            return self::$numberPattern;
+        }
+        $byLength = [];
+        foreach (self::CURRENCY_PREFIXES as $code) {
+            $byLength[mb_strlen($code, 'UTF-8')][] = preg_quote(mb_strtolower($code, 'UTF-8'), '/');
+        }
+        $currency = '';
+        foreach ($byLength as $codes) {
+            $currency .= '|(?<=(?<![\p{L}\p{M}])(?i:' . implode('|', $codes) . '))';
+        }
+        self::$numberPattern = '/(?:(?<!\d)(?:(?<![\p{L}\p{M}])|(?<=[' . self::NO_SPACE . ']))' . $currency . '|(?<=\d[xX]))'
+            . '(?<number>\d+(?:[.,]\d+)*)'
+            . '|(?<=[\p{L}\p{M}])(?<![' . self::NO_SPACE . '])'
+            . '(?<glued>\d+(?:\.\d+|,\d+(?![\p{L}\p{M}\d]))*)/u';
+
+        return self::$numberPattern;
     }
 
     public static function matchesPhrase(string $text, string $phrase, bool $caseSensitive = false): bool
