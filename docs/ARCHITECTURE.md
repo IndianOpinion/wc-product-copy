@@ -255,8 +255,8 @@ setting or the site locale.
     Separately, any value that states an amount of money or a stock level
     ("₹499", "Rs. 450", "rs 499", "INR 499", "inr 499", "Re 1", "Tk 500",
     "रु 499", "499/-", "20% off", "20 percent off", "Flat 20%", "Only 3
-    left", "3 left", "Limited stock") is dropped whatever its label,
-    logged as `price_or_stock`. SAR, CAD and AED are also a unit and
+    left", "3 left", "Limited stock", "Few units remaining") is dropped
+    whatever its label, logged as `price_or_stock`. SAR, CAD and AED are also a unit and
     common abbreviations, so they count as money only when no word
     follows the amount ("AED 499" is dropped, "SAR 1.2 W/kg" and "CAD
     2024 drawings" are kept). "RS 232" (and 422, 423, 485) in capitals is

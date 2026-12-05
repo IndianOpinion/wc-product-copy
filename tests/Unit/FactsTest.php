@@ -183,6 +183,8 @@ final class FactsTest extends TestCase
             $facts[] = ['key' => 'custom', 'label' => 'Offer', 'value' => 'Gift wrapping on request'];
             $facts[] = ['key' => 'custom', 'label' => 'Launch offer', 'value' => '2 year warranty included'];
             $facts[] = ['key' => 'custom', 'label' => 'Running cost note', 'value' => 'Uses little power'];
+            $facts[] = ['key' => 'custom', 'label' => 'Edition', 'value' => 'Limited edition'];
+            $facts[] = ['key' => 'custom', 'label' => 'Compartments', 'value' => 'A few items fit in the side pocket'];
 
             return $facts;
         }, 10, 2);
@@ -200,6 +202,8 @@ final class FactsTest extends TestCase
             'Offer=Gift wrapping on request',
             'Launch offer=2 year warranty included',
             'Running cost note=Uses little power',
+            'Edition=Limited edition',
+            'Compartments=A few items fit in the side pocket',
         ];
         foreach ($kept as $pair) {
             $this->assertContains($pair, $values);
@@ -221,6 +225,8 @@ final class FactsTest extends TestCase
             ['custom', 'Deal 6', 'Tk 500'], ['custom', 'Deal 7', 'Rp 5000'], ['custom', 'Deal 8', 'KES 500'],
             ['custom', 'Festival 1', '20 percent off'], ['custom', 'Festival 2', 'Flat 20% discount'],
             ['custom', 'Hurry 1', '3 left'], ['custom', 'Hurry 2', 'Limited stock'],
+            ['custom', 'Hurry 3', 'Few units remaining'], ['custom', 'Hurry 4', 'Only a few pieces left'],
+            ['custom', 'Hurry 5', 'Limited units left'], ['custom', 'Hurry 6', 'Few remaining'],
             ['custom', 'कीमत', '499'], ['custom', 'मूल्य', '499'], ['custom', 'दाम', '499'],
             ['custom', 'Prix', '499'], ['custom', 'Precio', '499'],
             ['custom', '価格', '499'], ['custom', '販売価格', '499'], ['custom', '价格', '499'], ['custom', '가격', '499'],

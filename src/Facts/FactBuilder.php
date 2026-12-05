@@ -212,7 +212,8 @@ final class FactBuilder
      * A value that states an amount of money or a stock level, whatever its
      * label: "₹499", "49.99 €", "Rs. 450", "rs 499", "INR 499", "inr 499",
      * "Re 1", "Tk 500", "रु 499", "499 rupees", "499/-", "20% off", "20
-     * percent off", "Flat 20%", "In stock", "Only 3 left", "Limited stock".
+     * percent off", "Flat 20%", "In stock", "Only 3 left", "Limited stock",
+     * "Few units remaining".
      *
      * This is best effort for the forms it knows. Three codes are also
      * common abbreviations or units (SAR for specific absorption rate, CAD
@@ -238,8 +239,8 @@ final class FactBuilder
             '/' . $amount . '\s?\/-/u',
             '/\d+(?:[.,]\d+)?\s?(?:%|percent|per cent)\s?(?:off|discount)(?![\p{L}])/iu',
             '/(?<![\p{L}])(?:flat|extra|up to|upto)\s+\d+(?:[.,]\d+)?\s?%/iu',
-            '/(?<![\p{L}])(?:in stock|out of stock|sold out|back ?order(?:ed)?|limited stock|low stock|few left|last few'
-                . '|only \d+ left|\d+ (?:units?|pcs|pieces|items?) (?:left|remaining|in stock))(?![\p{L}])/iu',
+            '/(?<![\p{L}])(?:in stock|out of stock|sold out|back ?order(?:ed)?|limited stock|low stock|few left|few remaining|last few'
+                . '|only \d+ left|(?:\d+|few|limited) (?:units?|pcs|pieces|items?) (?:left|remaining|in stock))(?![\p{L}])/iu',
             '/^\s*(?:only\s+)?\d+\s+left\s*[.!]?\s*$/iu',
         ];
         foreach ($patterns as $pattern) {
