@@ -6,6 +6,19 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Facts under ordinary price or stock labels ("Discounted price", "MRP",
+  "Price in INR", "Stock level", "कीमत", "Prix", "価格"), with a price word
+  in the key (`discounted_price`, `unitCost`), or with an amount or stock
+  level in the value ("Only ₹499 today", "रु 499", "inr 499", "20 percent
+  off", "3 left", "Few units remaining") are now dropped and logged. Before, only exact labels
+  such as "Price" or a forbidden key were caught (#5). The check is best
+  effort for the forms it knows, and it runs on every fact, so a store
+  attribute whose value reads as money (for example "AED 499" or "Rs 450")
+  is now dropped too; "SAR 1.2 W/kg", "CAD 2024 drawings" and "RS 232"
+  are kept.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

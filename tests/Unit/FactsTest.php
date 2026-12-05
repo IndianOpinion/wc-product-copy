@@ -136,6 +136,143 @@ final class FactsTest extends TestCase
         $this->assertNotEmpty($log);
     }
 
+    /** Test 5 (case 5): ordinary price and stock labels, and amounts in a value. */
+    public function testFilterCannotAddPriceOrStockUnderOtherLabels(): void
+    {
+        $id = $this->product();
+        add_filter('product_copy_facts', static function (array $facts): array {
+            $facts[] = ['key' => 'custom', 'label' => 'Discounted price', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'MRP', 'value' => '₹999'];
+            $facts[] = ['key' => 'custom', 'label' => 'M.R.P.', 'value' => '999'];
+            $facts[] = ['key' => 'custom', 'label' => 'Price in INR', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'Selling price', 'value' => '₹499'];
+            $facts[] = ['key' => 'custom', 'label' => 'Offer', 'value' => 'Only ₹499 today, was ₹999'];
+            $facts[] = ['key' => 'custom', 'label' => 'Stock level', 'value' => '42 units'];
+            $facts[] = ['key' => 'custom', 'label' => 'Units left', 'value' => 'Only 3 left in stock'];
+            $facts[] = ['key' => 'custom', 'label' => 'Deal', 'value' => 'Rs. 450 this week'];
+            $facts[] = ['key' => 'custom', 'label' => 'Launch', 'value' => '499/- for the first week'];
+            $facts[] = ['key' => 'custom', 'label' => 'Note', 'value' => 'USD 20 cheaper than last year'];
+            $facts[] = ['key' => 'discounted_price', 'label' => 'Today', 'value' => '399'];
+            $facts[] = ['key' => 'custom', 'label' => 'Festival', 'value' => '20% off until Sunday'];
+
+            return $facts;
+        }, 10, 2);
+
+        $list = $this->facts($id);
+        $labels = array_map(static fn ($f) => $f->label, $list->facts);
+
+        foreach (['Discounted price', 'MRP', 'M.R.P.', 'Price in INR', 'Selling price', 'Offer', 'Stock level', 'Units left', 'Deal', 'Launch', 'Note', 'Today', 'Festival'] as $label) {
+            $this->assertNotContains($label, $labels, $label . ' must be dropped.');
+        }
+        $events = array_map(static fn ($r) => $r['event'], (new Log())->all());
+        $this->assertCount(13, array_keys($events, 'fact_dropped', true));
+    }
+
+    /** Test 5 (case 5): legitimate facts that only look like price or stock survive. */
+    public function testFactsThatOnlyLookLikePriceOrStockAreKept(): void
+    {
+        $id = $this->product();
+        add_filter('product_copy_facts', static function (array $facts): array {
+            $facts[] = ['key' => 'custom', 'label' => 'Colour', 'value' => 'Oak brown'];
+            $facts[] = ['key' => 'custom', 'label' => 'Price range of accessories', 'value' => 'Budget to premium'];
+            $facts[] = ['key' => 'custom', 'label' => 'Paper stock', 'value' => '300 gsm card'];
+            $facts[] = ['key' => 'custom', 'label' => 'Interface', 'value' => 'RS 232 serial port'];
+            $facts[] = ['key' => 'custom', 'label' => 'Weight', 'value' => '5 pounds'];
+            $facts[] = ['key' => 'custom', 'label' => 'Pack size', 'value' => '42 units'];
+            $facts[] = ['key' => 'custom', 'label' => 'Network', 'value' => '5G and Wi-Fi 6'];
+            $facts[] = ['key' => 'custom', 'label' => 'Offer', 'value' => 'Gift wrapping on request'];
+            $facts[] = ['key' => 'custom', 'label' => 'Launch offer', 'value' => '2 year warranty included'];
+            $facts[] = ['key' => 'custom', 'label' => 'Running cost note', 'value' => 'Uses little power'];
+            $facts[] = ['key' => 'custom', 'label' => 'Edition', 'value' => 'Limited edition'];
+            $facts[] = ['key' => 'custom', 'label' => 'Compartments', 'value' => 'A few items fit in the side pocket'];
+
+            return $facts;
+        }, 10, 2);
+
+        $values = array_map(static fn ($f) => $f->label . '=' . $f->value, $this->facts($id)->facts);
+
+        $kept = [
+            'Colour=Oak brown',
+            'Price range of accessories=Budget to premium',
+            'Paper stock=300 gsm card',
+            'Interface=RS 232 serial port',
+            'Weight=5 pounds',
+            'Pack size=42 units',
+            'Network=5G and Wi-Fi 6',
+            'Offer=Gift wrapping on request',
+            'Launch offer=2 year warranty included',
+            'Running cost note=Uses little power',
+            'Edition=Limited edition',
+            'Compartments=A few items fit in the side pocket',
+        ];
+        foreach ($kept as $pair) {
+            $this->assertContains($pair, $values);
+        }
+    }
+
+    /**
+     * Test 5 (case 5), review: rupee short forms in any case, other South
+     * Asian and African codes, discounts and stock words in plain words,
+     * price labels in Hindi, French, Spanish, Japanese, Chinese and Korean,
+     * and keys in capitals or camelCase.
+     */
+    public function testFilterCannotAddPriceOrStockInOtherForms(): void
+    {
+        $id = $this->product();
+        $add = [
+            ['custom', 'Deal 1', 'रु 499'], ['custom', 'Deal 2', 'रू. 499'], ['custom', 'Deal 3', 'रु499'],
+            ['custom', 'Deal 4', 'rs 499'], ['custom', 'Deal 5', 'inr 499'], ['custom', 'Coin', 'Re 1'],
+            ['custom', 'Deal 6', 'Tk 500'], ['custom', 'Deal 7', 'Rp 5000'], ['custom', 'Deal 8', 'KES 500'],
+            ['custom', 'Festival 1', '20 percent off'], ['custom', 'Festival 2', 'Flat 20% discount'],
+            ['custom', 'Hurry 1', '3 left'], ['custom', 'Hurry 2', 'Limited stock'],
+            ['custom', 'Hurry 3', 'Few units remaining'], ['custom', 'Hurry 4', 'Only a few pieces left'],
+            ['custom', 'Hurry 5', 'Limited units left'], ['custom', 'Hurry 6', 'Few remaining'],
+            ['custom', 'कीमत', '499'], ['custom', 'मूल्य', '499'], ['custom', 'दाम', '499'],
+            ['custom', 'Prix', '499'], ['custom', 'Precio', '499'],
+            ['custom', '価格', '499'], ['custom', '販売価格', '499'], ['custom', '价格', '499'], ['custom', '가격', '499'],
+            ['MRP', 'Today 1', '499'], ['unitCost', 'Today 2', '499'], ['Price', 'Today 3', '499'],
+        ];
+        add_filter('product_copy_facts', static function (array $facts) use ($add): array {
+            foreach ($add as [$key, $label, $value]) {
+                $facts[] = ['key' => $key, 'label' => $label, 'value' => $value];
+            }
+
+            return $facts;
+        }, 10, 2);
+
+        $labels = array_map(static fn ($f) => $f->label, $this->facts($id)->facts);
+        foreach ($add as [, $label]) {
+            $this->assertNotContains($label, $labels, $label . ' must be dropped.');
+        }
+    }
+
+    /**
+     * Test 5 (case 5), review: facts the first version dropped by mistake.
+     * A currency code that is also a unit or an abbreviation (SAR, CAD,
+     * AED) is money only when nothing but the amount follows it.
+     */
+    public function testFactsThatShareACodeWithACurrencyAreKept(): void
+    {
+        $id = $this->product();
+        $add = [
+            ['Head SAR', 'Head SAR 1.2 W/kg'], ['Radiation', 'SAR 0.98 W/kg'], ['Included 1', 'CAD 2024 drawings'],
+            ['Included 2', 'AED 3 trainer pads'], ['Inventory type', 'Made to order'], ['Pockets', '2 left, 1 right'],
+            ['वज़न', '500 ग्राम'], ['容量', '256GB'],
+        ];
+        add_filter('product_copy_facts', static function (array $facts) use ($add): array {
+            foreach ($add as [$label, $value]) {
+                $facts[] = ['key' => 'custom', 'label' => $label, 'value' => $value];
+            }
+
+            return $facts;
+        }, 10, 2);
+
+        $values = array_map(static fn ($f) => $f->label . '=' . $f->value, $this->facts($id)->facts);
+        foreach ($add as [$label, $value]) {
+            $this->assertContains($label . '=' . $value, $values);
+        }
+    }
+
     /** Test 6 (case 6). */
     public function testLongMultibyteValueIsCutDuplicatesDroppedAndSixtyFirstCounted(): void
     {
