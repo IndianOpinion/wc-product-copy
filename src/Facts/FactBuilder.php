@@ -97,13 +97,14 @@ final class FactBuilder
             if (!is_array($item)) {
                 continue;
             }
-            $key = is_string($item['key'] ?? null) ? strtolower(trim($item['key'])) : 'custom';
+            $rawKey = is_string($item['key'] ?? null) ? trim($item['key']) : 'custom';
+            $key = strtolower($rawKey);
             $label = self::clean(is_scalar($item['label'] ?? null) ? (string) $item['label'] : '');
             $value = self::clean(is_scalar($item['value'] ?? null) ? (string) $item['value'] : '');
             if ($label === '' || $value === '') {
                 continue;
             }
-            if (self::forbidden($key, $label, $value)) {
+            if (self::forbidden($key, $label, $value, $rawKey)) {
                 $this->log->add('fact_dropped', $productId, 'forbidden:' . $key);
                 continue;
             }
@@ -146,9 +147,10 @@ final class FactBuilder
     /**
      * A fact is forbidden by its key, by a label that is exactly one of the
      * forbidden names, by a label about stock levels, or by a label about
-     * price whose value carries a number.
+     * price whose value carries a number. $rawKey is the key as the filter
+     * wrote it, so "unitCost" still yields the word "cost".
      */
-    private static function forbidden(string $key, string $label, string $value): bool
+    private static function forbidden(string $key, string $label, string $value, string $rawKey = ''): bool
     {
         $key = (string) preg_replace('/^(attribute|meta|custom)[:_]/', '', $key);
         if (in_array($key, self::FORBIDDEN_KEYS, true)) {
@@ -163,22 +165,29 @@ final class FactBuilder
             return true;
         }
 
-        // Stock levels: "Stock level", "Units left", "Inventory count".
-        $stock = '/\b(inventory|out of stock|in stock|on hand'
+        // Stock levels: "Stock level", "Units left", "Inventory count". A
+        // label such as "Inventory type" is not about a level.
+        $stock = '/^inventory$|\binventory (count|level|levels|left|remaining|available|status|qty|quantity)\b'
+            . '|\b(out of stock|in stock|on hand'
             . '|stock (level|levels|count|left|remaining|available|availability|qty|quantity|status|units)'
-            . '|(units|qty|quantity|items|pieces) (left|remaining|in stock|available))\b/';
+            . '|(units|qty|quantity|items|pieces) (left|remaining|in stock|available))\b/u';
         if (preg_match($stock, $joined) === 1) {
             return true;
         }
 
-        // Price talk with an amount: "Discounted price", "MRP", "Price in INR".
-        // A price word in the key counts too. Without a digit in the value,
-        // a label such as "Price range of accessories: Budget to premium"
-        // is kept; it states no amount that can go stale.
+        // Price talk with an amount: "Discounted price", "MRP", "Price in INR",
+        // "कीमत", "Prix", "価格". A price word in the key counts too. Without
+        // a digit in the value, a label such as "Price range of accessories:
+        // Budget to premium" is kept; it states no amount that can go stale.
         $priceWords = ['price', 'prices', 'pricing', 'priced', 'mrp', 'msrp', 'rrp', 'cost', 'costs',
-            'discount', 'discounts', 'discounted'];
-        $keyWords = preg_split('/[^a-z]+/', $key, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        if (array_intersect($priceWords, array_merge($words, $keyWords)) !== [] && preg_match('/\d/u', $value) === 1) {
+            'discount', 'discounts', 'discounted',
+            "\u{0915}\u{0940}\u{092E}\u{0924}", "\u{0915}\u{093C}\u{0940}\u{092E}\u{0924}", "\u{0958}\u{0940}\u{092E}\u{0924}",
+            "\u{092E}\u{0942}\u{0932}\u{094D}\u{092F}", "\u{0926}\u{093E}\u{092E}",
+            'prix', 'precio', 'preis', 'prezzo', 'preço', 'harga', 'fiyat'];
+        $camel = (string) preg_replace('/(?<=[a-z])(?=[A-Z])/', ' ', $rawKey);
+        $keyWords = preg_split('/[^a-z]+/', strtolower($camel . ' ' . $key), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $cjkPrice = preg_match('/\x{4FA1}\x{683C}|\x{4EF7}\x{683C}|\x{5024}\x{6BB5}|\x{552E}\x{4EF7}|\x{5B9A}\x{4EF7}|\x{AC00}\x{ACA9}/u', $label) === 1;
+        if (($cjkPrice || array_intersect($priceWords, array_merge($words, $keyWords)) !== []) && preg_match('/\d/u', $value) === 1) {
             return true;
         }
 
@@ -186,7 +195,8 @@ final class FactBuilder
     }
 
     /**
-     * Lower-case letter words of a label. Dots are removed first, so
+     * Lower-case words of a label, letters with their combining marks, so a
+     * Devanagari word such as "कीमत" stays whole. Dots are removed first, so
      * "M.R.P." reads as "mrp".
      *
      * @return list<string>
@@ -195,27 +205,42 @@ final class FactBuilder
     {
         $label = mb_strtolower(str_replace('.', '', $label), 'UTF-8');
 
-        return preg_split('/[^\p{L}]+/u', $label, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return preg_split('/[^\p{L}\p{M}]+/u', $label, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     /**
      * A value that states an amount of money or a stock level, whatever its
-     * label: "₹499", "49.99 €", "Rs. 450", "INR 499", "499 rupees", "499/-",
-     * "20% off", "In stock", "Only 3 left". Currency codes are matched in capitals and
-     * "Rs" in its usual spelling, so "RS 232" and "5 pounds" are not money.
+     * label: "₹499", "49.99 €", "Rs. 450", "rs 499", "INR 499", "inr 499",
+     * "Re 1", "Tk 500", "रु 499", "499 rupees", "499/-", "20% off", "20
+     * percent off", "Flat 20%", "In stock", "Only 3 left", "Limited stock".
+     *
+     * This is best effort for the forms it knows. Three codes are also
+     * common abbreviations or units (SAR for specific absorption rate, CAD
+     * drawings, AED trainer pads), so they count as money only when no word
+     * follows the amount: "AED 499" is dropped, "SAR 1.2 W/kg" is kept.
+     * "RS 232" (and 422, 423, 485) in capitals is a serial port, and
+     * "5 pounds" is a weight, so both are kept.
      */
     private static function looksLikePriceOrStock(string $value): bool
     {
         $amount = '\d[\d.,]*';
-        $codes = 'INR|USD|EUR|GBP|AUD|CAD|NZD|SGD|AED|SAR|JPY|CNY|CHF|ZAR|HKD|MYR|LKR|NPR|BDT|PKR';
+        $codes = 'INR|USD|EUR|GBP|AUD|NZD|SGD|JPY|CNY|CHF|ZAR|HKD|MYR|LKR|NPR|BDT|PKR|KES';
+        $ambiguous = 'SAR|CAD|AED';
+        $start = '(?<![\p{L}\p{M}\p{N}])';
         $patterns = [
             '/\p{Sc}\s?' . $amount . '|' . $amount . '\s?\p{Sc}/u',
-            '/(?<![\p{L}\p{N}])(?:' . $codes . '|Rs\.?)\s?' . $amount . '/u',
-            '/' . $amount . '\s?(?:' . $codes . ')(?![\p{L}\p{N}])/u',
+            '/' . $start . '(?:(?i:' . $codes . ')|Rs|rs|rS|RS(?!\s?(?:232|422|423|485)(?!\d))|Re|Tk|TK|Rp|RP'
+                . '|\x{0930}\x{0941}|\x{0930}\x{0942})\.?\s?' . $amount . '/u',
+            '/' . $start . '(?:' . $ambiguous . ')\s?\d[\d.,]*+(?!\s*[\p{L}\/])/u',
+            '/' . $amount . '\s?(?i:' . $codes . ')(?![\p{L}\p{N}])/u',
+            '/\d[\d.,]*+\s?(?:' . $ambiguous . ')(?![\p{L}\p{N}])(?!\s*\p{L})/u',
             '/' . $amount . '\s?(?:rupees?|paise|dollars?|euros?|cents?)(?![\p{L}])/iu',
             '/' . $amount . '\s?\/-/u',
-            '/\d+(?:[.,]\d+)?\s?% off(?![\p{L}])/iu',
-            '/(?<![\p{L}])(?:in stock|out of stock|sold out|back ?order(?:ed)?|only \d+ left|\d+ (?:units?|pcs|pieces|items?) (?:left|remaining|in stock))(?![\p{L}])/iu',
+            '/\d+(?:[.,]\d+)?\s?(?:%|percent|per cent)\s?(?:off|discount)(?![\p{L}])/iu',
+            '/(?<![\p{L}])(?:flat|extra|up to|upto)\s+\d+(?:[.,]\d+)?\s?%/iu',
+            '/(?<![\p{L}])(?:in stock|out of stock|sold out|back ?order(?:ed)?|limited stock|low stock|few left|last few'
+                . '|only \d+ left|\d+ (?:units?|pcs|pieces|items?) (?:left|remaining|in stock))(?![\p{L}])/iu',
+            '/^\s*(?:only\s+)?\d+\s+left\s*[.!]?\s*$/iu',
         ];
         foreach ($patterns as $pattern) {
             if (preg_match($pattern, $value) === 1) {

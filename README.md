@@ -127,12 +127,17 @@ product**.
 
 1. **Facts.** For each product it builds a numbered list: writer notes,
    brands, product type, category paths, attributes (term names, never
-   slugs), weight and dimensions, tags, and codes if enabled. Prices, stock,
-   shipping, tax, reviews, orders, customers, URLs and the current
-   descriptions are never sent, even if a filter adds them. Filter output
-   is checked by key, by label words ("MRP", "Selling price", "Stock
-   level") and by the shape of the value (an amount such as "₹499" or
-   "Rs. 450", or "Only 3 left"), and each dropped fact is logged.
+   slugs), weight and dimensions, tags, and codes if enabled. The plugin
+   never reads prices, stock, shipping, tax, reviews, orders, customers,
+   URLs or the current descriptions into the list. Every fact, from the
+   store's attributes or added through `product_copy_facts`, is then
+   checked on a best-effort basis: by key
+   (including `MRP` or `unitCost`), by label words ("MRP", "Selling
+   price", "Stock level", "कीमत", "Prix", "価格") and by the shape of the
+   value for the money and stock forms it knows ("₹499", "Rs. 450",
+   "रु 499", "INR 499", "20% off", "Only 3 left"). Each dropped fact is
+   logged. A form it does not know can still get through, so do not add
+   price or stock facts through the filter.
 2. **Eligibility.** A field is written only when it is empty, or when it
    holds text this plugin accepted earlier and you ask to regenerate it.
    Anything else is a person's text and is never touched.
@@ -233,7 +238,9 @@ writes the description only when an editor accepts a draft.
 
 **What leaves my site?** The product title, the fact list and, only with a
 caller that supports images, one resized copy of the product image with its
-metadata removed. Never prices, stock, orders, customers or reviews.
+metadata removed. The plugin never reads prices, stock, orders, customers
+or reviews into the facts; facts a filter adds are screened for them on a
+best-effort basis (see "How it works").
 
 **Can it read competitor or manufacturer pages?** No. Only the store's own
 data, by design.
