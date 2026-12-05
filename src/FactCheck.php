@@ -29,6 +29,22 @@ final class FactCheck
     private const NO_SPACE = '\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}'
         . '\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}\p{Tibetan}';
 
+    /**
+     * A fiscal or calendar period whose digits are a number: "FY" or "CY"
+     * with two or four digits, "Q" with 1 to 4, "H" with 1 or 2, and a
+     * quarter or half glued to a year ("Q3FY25"). Case-sensitive, whole
+     * word only: "fy24", "XFY24", "Q7", "H5N1", "H1B", "H2O" and "Q3.5"
+     * stay names. Each lookbehind branch has a fixed length.
+     */
+    private const PERIOD_END = '(?![\p{L}\p{M}\p{Nd}]|[.,]\p{Nd})';
+
+    private const PERIOD = '(?<period>'
+        . '(?:(?<=(?<![\p{L}\p{M}\p{Nd}])(?:FY|CY))|(?<=(?<![\p{L}\p{M}\p{Nd}])(?:Q[1-4]|H[12])(?:FY|CY)))'
+        . '(?:[0-9]{4}|[0-9]{2})' . self::PERIOD_END
+        . '|(?:(?<=(?<![\p{L}\p{M}\p{Nd}])Q)[1-4]|(?<=(?<![\p{L}\p{M}\p{Nd}])H)[12])'
+        . '(?:(?=(?:FY|CY)(?:[0-9]{4}|[0-9]{2})' . self::PERIOD_END . ')|' . self::PERIOD_END . ')'
+        . ')';
+
     private static ?string $numberPattern = null;
 
     /**
@@ -123,8 +139,9 @@ final class FactCheck
      * characters a digit run is a number ("容量256GB" gives 256).
      *
      * Still numbers: an amount after a currency short form that starts a
-     * word ("Rs500", "USD20", "रु500"), an "x" between two numbers ("10x20")
-     * and digits followed by letters ("10km", "5G").
+     * word ("Rs500", "USD20", "रु500"), an "x" between two numbers ("10x20"),
+     * a fiscal or calendar period ("FY24", "FY2025", "CY25", "Q3", "H1",
+     * "Q3FY25"; see PERIOD) and digits followed by letters ("10km", "5G").
      *
      * @return list<string>
      */
@@ -135,6 +152,10 @@ final class FactCheck
         }
         $out = [];
         foreach ($m as $match) {
+            if (($match['period'] ?? '') !== '') {
+                $out[] = $match['period'];
+                continue;
+            }
             if (isset($match['glued'])) {
                 continue;
             }
@@ -145,10 +166,10 @@ final class FactCheck
     }
 
     /**
-     * Two alternatives, both starting at a digit so the scan stays linear:
+     * Three alternatives, all starting at a digit so the scan stays linear:
      * a number (nothing glued on its left, a character of a no-space script,
-     * a currency short form that starts a word, or "<digit>x"), or a glued
-     * run after a letter of a spaced script. Each lookbehind branch has a
+     * a currency short form that starts a word, or "<digit>x"), a period
+     * (see PERIOD), or a glued run after a letter of a spaced script. Each lookbehind branch has a
      * fixed length, as PCRE2 before 10.43 requires.
      */
     private static function numberPattern(): string
@@ -166,6 +187,7 @@ final class FactCheck
         }
         self::$numberPattern = '/(?:(?<!\d)(?:(?<![\p{L}\p{M}])|(?<=[' . self::NO_SPACE . ']))' . $currency . '|(?<=\d[xX]))'
             . '(?<number>\d+(?:[.,]\d+)*)'
+            . '|' . self::PERIOD
             . '|(?<=[\p{L}\p{M}])(?<![' . self::NO_SPACE . '])'
             . '(?<glued>\d+(?:\.\d+|,\d+(?![\p{L}\p{M}\d]))*)/u';
 

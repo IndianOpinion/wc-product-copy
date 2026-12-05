@@ -113,6 +113,27 @@ final class CheckTest extends TestCase
         $this->assertSame(['512'], $unverified[0]['detail'] ?? [], 'A wrong capacity in Japanese copy is flagged.');
     }
 
+    /**
+     * Case 42: a fiscal or calendar period is a number. Upper case, whole
+     * word, and only the digit counts a period has.
+     */
+    public function testFiscalPeriodsAreNumbers(): void
+    {
+        $this->assertSame(['24'], FactCheck::numbers('FY24 model'));
+        $this->assertSame(['2025'], FactCheck::numbers('FY2025 range'));
+        $this->assertSame(['3', '1', '25'], FactCheck::numbers('Q3 and H1 stock, CY25 line'));
+        $this->assertSame(['3', '25'], FactCheck::numbers('Q3FY25 launch'));
+        $this->assertSame(['24', '25'], FactCheck::numbers('FY24-25 catalogue'));
+        $this->assertSame([], FactCheck::numbers('fy24, Audi Q7, H1B, H2O, FY245, XFY24, Q3.5'));
+
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('Annual planner', [new Fact('F1', 'attribute:edition', 'Edition', 'FY24 edition')]);
+        $flags = (new FactCheck())->field('description', '<p>The FY25 edition of the planner.</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['25'], $unverified[0]['detail'] ?? [], 'A wrong fiscal year in the copy is flagged.');
+    }
+
     /** Case 42: the name pattern stays linear on long runs of letters. */
     public function testLongLetterRunIsFast(): void
     {

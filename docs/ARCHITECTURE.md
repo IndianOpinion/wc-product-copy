@@ -253,7 +253,13 @@ setting or the site locale.
     digit next to a character is a number ("容量256GB" gives 256). Amounts
     after a currency short form ("Rs500", "USD20", "Re1", "Tk500",
     "रु500") or symbol ("₹500"), numbers with units ("10km", "5G") and
-    "10x20" stay checked.
+    "10x20" stay checked. So do fiscal and calendar periods, because a
+    wrong year or quarter is a factual error: "FY" or "CY" with two or
+    four digits ("FY24", "FY2025", "CY25"), "Q1" to "Q4", "H1", "H2", and
+    a quarter or half glued to a year ("Q3FY25" gives 3 and 25). The
+    prefix must be the whole word, in capitals, so "fy24", "Q7", "H1B" and
+    "H2O" are still names. A product named this way ("H1 bulb") is
+    vouched for when the title or a fact carries the same name.
 
 ## Performance
 
