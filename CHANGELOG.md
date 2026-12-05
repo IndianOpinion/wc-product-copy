@@ -18,6 +18,19 @@ project follows [Semantic Versioning](https://semver.org/).
   attribute whose value reads as money (for example "AED 499" or "Rs 450")
   is now dropped too; "SAR 1.2 W/kg", "CAD 2024 drawings" and "RS 232"
   are kept.
+- The `unverified_number` flag no longer reads digits glued to a word in
+  a spaced script as numbers, so product names such as "iPhone16", "PS5"
+  or "PM2.5" raise no false flag, and a name in the facts no longer hides
+  the same digits used as a quantity in the copy. Amounts such as
+  "Rs500", "Re1", "रु500" or "₹500", fiscal and calendar periods
+  ("FY24", "FY2025", "CY25", "Q1" to "Q4", "H1", "H2", "Q3FY25", upper
+  case only), numbers with units such as "10km" or "5G", and digits next
+  to Chinese, Japanese, Korean or Thai characters ("容量256GB") are still
+  checked.
+- No longer checked: a number written straight after letters in the
+  copy, unless the letters are one of the currency short forms or period
+  prefixes above. Copy that says "iPhone17" when the facts say
+  "iPhone16", or "PS4" for "PS5", no longer raises `unverified_number`.
 
 ## [0.1.0] - 2026-11-18
 

@@ -261,6 +261,24 @@ setting or the site locale.
     follows the amount ("AED 499" is dropped, "SAR 1.2 W/kg" and "CAD
     2024 drawings" are kept). "RS 232" (and 422, 423, 485) in capitals is
     a serial port, and "5 pounds" is a weight; both survive.
+31. **Numbers inside names.** For `unverified_number`, digits glued to the
+    end of a word in a script that puts spaces between words ("iPhone16",
+    "PS5", "M8", "PM2.5") belong to a name and are not read as numbers,
+    either in the copy or in the facts. The whole glued run is skipped,
+    decimal or comma part included; a space, or a comma followed by a
+    figure with a unit ("iPhone16,256GB"), ends it. A name in the title
+    therefore cannot vouch for the same digits used as a quantity
+    elsewhere. In Chinese, Japanese, Korean, Thai and similar scripts a
+    digit next to a character is a number ("容量256GB" gives 256). Amounts
+    after a currency short form ("Rs500", "USD20", "Re1", "Tk500",
+    "रु500") or symbol ("₹500"), numbers with units ("10km", "5G") and
+    "10x20" stay checked. So do fiscal and calendar periods, because a
+    wrong year or quarter is a factual error: "FY" or "CY" with two or
+    four digits ("FY24", "FY2025", "CY25"), "Q1" to "Q4", "H1", "H2", and
+    a quarter or half glued to a year ("Q3FY25" gives 3 and 25). The
+    prefix must be the whole word, in capitals, so "fy24", "Q7", "H1B" and
+    "H2O" are still names. A product named this way ("H1 bulb") is
+    vouched for when the title or a fact carries the same name.
 
 ## Performance
 

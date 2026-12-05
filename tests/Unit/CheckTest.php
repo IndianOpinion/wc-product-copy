@@ -78,6 +78,86 @@ final class CheckTest extends TestCase
         $this->assertArrayNotHasKey('25', array_flip($byCode['unverified_number']), '25 is in a fact value.');
     }
 
+    /** Case 42: digits glued to the end of a word are part of a name, not a number. */
+    public function testDigitsGluedToAWordAreNotNumbers(): void
+    {
+        $this->assertSame([], FactCheck::numbers('iPhone16 case for the PS5 and Galaxy S24'));
+        $this->assertSame([], FactCheck::numbers('H2O resistant, M8 bolts, model X200'));
+        $this->assertSame(['500', '20', '450'], FactCheck::numbers('Rs500, ₹500, INR500, USD20 or Rs.450'));
+        $this->assertSame(['10', '5', '4'], FactCheck::numbers('Range 10km, 5G and 4K'));
+        $this->assertSame(['10', '20', '30', '1.5'], FactCheck::numbers('Box 10x20x30 cm, cable 1.5m'));
+    }
+
+    /**
+     * Case 42: only scripts that put spaces between words glue digits to a
+     * name. Next to Chinese, Japanese, Korean or Thai characters a digit run
+     * is a number, and a comma then a figure with a unit ends a name.
+     */
+    public function testGluedDigitsInScriptsWithoutSpacesAreNumbers(): void
+    {
+        $this->assertSame(['256'], FactCheck::numbers('容量256GB'));
+        $this->assertSame(['1.5'], FactCheck::numbers('重さ1.5kg'));
+        $this->assertSame(['100'], FactCheck::numbers('共有100人'));
+        $this->assertSame(['100'], FactCheck::numbers('총100명'));
+        $this->assertSame(['500'], FactCheck::numbers('ราคา500บาท'));
+        $this->assertSame(['256'], FactCheck::numbers('iPhone16,256GB'));
+        $this->assertSame([], FactCheck::numbers('PM2.5 filter, model G20,000'));
+        $this->assertSame(['1', '500', '5000'], FactCheck::numbers('Re1, Tk500, Rp5000, रु500'));
+        $this->assertSame(['500'], FactCheck::numbers('रू500'));
+
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('ノートパソコン', [new Fact('F1', 'attribute:storage', '容量', '容量256GB')]);
+        $flags = (new FactCheck())->field('description', '<p>容量512GBのモデルです。</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['512'], $unverified[0]['detail'] ?? [], 'A wrong capacity in Japanese copy is flagged.');
+    }
+
+    /**
+     * Case 42: a fiscal or calendar period is a number. Upper case, whole
+     * word, and only the digit counts a period has.
+     */
+    public function testFiscalPeriodsAreNumbers(): void
+    {
+        $this->assertSame(['24'], FactCheck::numbers('FY24 model'));
+        $this->assertSame(['2025'], FactCheck::numbers('FY2025 range'));
+        $this->assertSame(['3', '1', '25'], FactCheck::numbers('Q3 and H1 stock, CY25 line'));
+        $this->assertSame(['3', '25'], FactCheck::numbers('Q3FY25 launch'));
+        $this->assertSame(['24', '25'], FactCheck::numbers('FY24-25 catalogue'));
+        $this->assertSame([], FactCheck::numbers('fy24, Audi Q7, H1B, H2O, FY245, XFY24, Q3.5'));
+
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('Annual planner', [new Fact('F1', 'attribute:edition', 'Edition', 'FY24 edition')]);
+        $flags = (new FactCheck())->field('description', '<p>The FY25 edition of the planner.</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['25'], $unverified[0]['detail'] ?? [], 'A wrong fiscal year in the copy is flagged.');
+    }
+
+    /** Case 42: the name pattern stays linear on long runs of letters. */
+    public function testLongLetterRunIsFast(): void
+    {
+        $start = microtime(true);
+        $this->assertSame(['42'], FactCheck::numbers(str_repeat('一', 20000) . ' 42'));
+        $this->assertSame([], FactCheck::numbers(str_repeat('a', 20000) . '1'));
+        $this->assertLessThan(0.5, microtime(true) - $start);
+    }
+
+    /** Case 42: a model name neither raises a false flag nor hides a real one. */
+    public function testModelNamesDoNotRaiseOrHideUnverifiedNumbers(): void
+    {
+        $this->settings(['desc_min' => 1, 'desc_max' => 500]);
+        $settings = $this->plugin()->settings->get();
+        $facts = new FactList('Leather case for iPhone16', [new Fact('F1', 'attribute:material', 'Material', 'Leather')]);
+
+        $flags = (new FactCheck())->field('description', '<p>A slim leather case for the iPhone16 that also fits a PS5 controller.</p>', $facts, $settings, [], '');
+        $this->assertSame([], array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number')));
+
+        $flags = (new FactCheck())->field('description', '<p>A leather case for the iPhone16 that lasts 16 years.</p>', $facts, $settings, [], '');
+        $unverified = array_values(array_filter($flags, static fn ($f) => $f['code'] === 'unverified_number'));
+        $this->assertSame(['16'], $unverified[0]['detail'] ?? [], 'The 16 in the title is a name and cannot vouch for "16 years".');
+    }
+
     public function testBlockedPhrasesFilterAddsPhrases(): void
     {
         add_filter('product_copy_blocked_phrases', static fn (array $p): array => array_merge($p, ['artisan']));
