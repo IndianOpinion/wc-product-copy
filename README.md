@@ -221,6 +221,10 @@ stub layer.
   not every invented claim. A person reads every draft.
 - Without a persistent object cache, the product lock is a transient with a
   read-back check, not an atomic lock.
+- Deactivating the plugin cancels its pending Action Scheduler jobs, because
+  nothing would handle them while it is off. Queue the products again after
+  reactivating. Jobs in gen-queue wait for their handler and are kept.
+  Uninstalling cancels both.
 
 ## FAQ
 

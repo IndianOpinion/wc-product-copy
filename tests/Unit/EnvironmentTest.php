@@ -226,6 +226,27 @@ final class EnvironmentTest extends TestCase
         $this->assertNotSame('', $description);
     }
 
+    /**
+     * Issue #13: deactivation cancels every pending Action Scheduler job,
+     * the async first attempt and a retry scheduled ahead, so none is left
+     * to fail as "no callbacks are registered" while the plugin is off.
+     */
+    public function testDeactivationCancelsPendingActionSchedulerJobs(): void
+    {
+        $this->configure();
+        product_copy_queue(product_copy_plan(['ids' => [$this->richProduct()]]));
+        as_schedule_single_action(\IndianOpinion\WcProductCopy\Clock::now() + 300, ActionSchedulerRunner::HOOK, [ActionSchedulerRunner::payload(18, 'k', [], 2)], ActionSchedulerRunner::GROUP);
+        as_schedule_single_action(\IndianOpinion\WcProductCopy\Clock::now() + 300, 'other_plugin_hook', [['x' => 1]], 'other');
+        $pending = static fn (string $hook): array => as_get_scheduled_actions(['hook' => $hook, 'status' => 'pending'], 'ids');
+        $this->assertCount(2, $pending(ActionSchedulerRunner::HOOK));
+
+        \IndianOpinion\WcProductCopy\Plugin::deactivate();
+
+        $this->assertSame([], $pending(ActionSchedulerRunner::HOOK));
+        $this->assertCount(1, $pending('other_plugin_hook'), 'other plugins\' actions are left alone');
+        $this->assertFalse(wp_next_scheduled('product_copy_housekeeping'));
+    }
+
     public function testUninstallCoversEverySiteOfANetwork(): void
     {
         update_option(Settings::OPTION, ['x' => 1]);

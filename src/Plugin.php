@@ -192,9 +192,16 @@ final class Plugin
         }
     }
 
+    /**
+     * Stop the housekeeping event and cancel pending Action Scheduler jobs:
+     * while the plugin is inactive nothing handles them, so Action Scheduler
+     * would run them and mark them failed. Queue the products again after
+     * reactivating. gen-queue jobs wait for their handler and are kept.
+     */
     public static function deactivate(): void
     {
         wp_clear_scheduled_hook(Housekeeping::HOOK);
+        ActionSchedulerRunner::cancelQueued();
     }
 
     /** Capability for settings and bulk runs. */

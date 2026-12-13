@@ -48,9 +48,7 @@ final class Uninstaller
             }
         }
         wp_clear_scheduled_hook(Housekeeping::HOOK);
-        if (function_exists('as_unschedule_all_actions')) {
-            as_unschedule_all_actions(ActionSchedulerRunner::HOOK, [], ActionSchedulerRunner::GROUP);
-        }
+        ActionSchedulerRunner::cancelQueued();
         if (function_exists('gen_queue_cancel_where')) {
             gen_queue_cancel_where(['type' => GenQueueRunner::TYPE]);
         }

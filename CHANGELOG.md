@@ -8,6 +8,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Queued Action Scheduler jobs are now cancelled on deactivation and on
+  uninstall. Uninstall called `as_unschedule_all_actions()` with the hook,
+  empty args and the group, which Action Scheduler treats as "args exactly
+  `[]`", so no real job (each carries a payload) was cancelled, and
+  deactivation did not cancel them at all. They then ran with no handler
+  and failed as "no callbacks are registered". Cancelling is now by hook
+  (#13).
 - Facts under ordinary price or stock labels ("Discounted price", "MRP",
   "Price in INR", "Stock level", "कीमत", "Prix", "価格"), with a price word
   in the key (`discounted_price`, `unitCost`), or with an amount or stock

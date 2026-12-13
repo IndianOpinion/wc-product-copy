@@ -106,8 +106,20 @@ final class ActionSchedulerRunner implements Runner
 
     public function cancelAll(): void
     {
+        self::cancelQueued();
+    }
+
+    /**
+     * Cancel every pending job of this plugin. By hook alone: Action
+     * Scheduler only cancels in bulk when exactly one of hook and group is
+     * given with no args. With both and empty args it matches only actions
+     * whose args are exactly [], and every job here carries a payload, so
+     * nothing was cancelled. The hook is this plugin's own.
+     */
+    public static function cancelQueued(): void
+    {
         if (function_exists('as_unschedule_all_actions')) {
-            as_unschedule_all_actions(self::HOOK, [], self::GROUP);
+            as_unschedule_all_actions(self::HOOK);
         }
     }
 
