@@ -16,6 +16,8 @@ use IndianOpinion\WcProductCopy\Plugin;
  */
 final class Actions
 {
+    public const FLASH_PREFIX = 'product_copy_flash_';
+
     public const POST_ACTIONS = [
         'product_copy_review' => 'review',
         'product_copy_queue' => 'queue',
@@ -234,15 +236,48 @@ final class Actions
                 $this->plugin->credentials->save(sanitize_text_field($input['product_copy_api_key']));
             }
         }
-        foreach ($errors as $i => $error) {
-            add_settings_error('product_copy', 'product_copy_' . $i, $error, 'error');
+        $messages = [];
+        foreach ($errors as $error) {
+            $messages[] = ['type' => 'error', 'message' => $error];
         }
         if ($errors === []) {
-            add_settings_error('product_copy', 'product_copy_saved', __('Settings saved.', 'wc-product-copy'), 'success');
+            $messages[] = ['type' => 'success', 'message' => __('Settings saved.', 'wc-product-copy')];
         }
-        set_transient('settings_errors', get_settings_errors(), 30);
+        // This user's own flash, not core's shared settings_errors transient:
+        // another administrator must not see or consume it, and a pending
+        // core settings message must not be overwritten.
+        set_transient(self::flashKey(get_current_user_id()), $messages, 60);
 
-        return Url::page(Admin::SETTINGS_PAGE, ['settings-updated' => 'true']);
+        return Url::page(Admin::SETTINGS_PAGE);
+    }
+
+    /**
+     * The transient that carries one user's settings-save messages to the
+     * next page load.
+     */
+    public static function flashKey(int $userId): string
+    {
+        return self::FLASH_PREFIX . $userId;
+    }
+
+    /**
+     * Read and delete the current user's settings-save messages.
+     *
+     * @return list<array{type: string, message: string}>
+     */
+    public static function takeFlash(): array
+    {
+        $key = self::flashKey(get_current_user_id());
+        $stored = get_transient($key);
+        delete_transient($key);
+        $out = [];
+        foreach (is_array($stored) ? $stored : [] as $item) {
+            if (is_array($item) && is_string($item['message'] ?? null)) {
+                $out[] = ['type' => ($item['type'] ?? '') === 'error' ? 'error' : 'success', 'message' => $item['message']];
+            }
+        }
+
+        return $out;
     }
 
     /**

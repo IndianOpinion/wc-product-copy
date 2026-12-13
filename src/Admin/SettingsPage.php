@@ -22,8 +22,21 @@ final class SettingsPage
         if (!current_user_can(Plugin::manageCapability())) {
             wp_die(esc_html__('You are not allowed to view this page.', 'wc-product-copy'));
         }
-        settings_errors('product_copy');
+        echo $this->notices(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- notices() escapes every value.
         echo $this->html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html() escapes every value.
+    }
+
+    /**
+     * The current user's messages from the last settings save, shown once.
+     */
+    public function notices(): string
+    {
+        $out = '';
+        foreach (Actions::takeFlash() as $flash) {
+            $out .= '<div class="notice notice-' . esc_attr($flash['type']) . ' is-dismissible"><p>' . esc_html($flash['message']) . '</p></div>';
+        }
+
+        return $out;
     }
 
     public function html(): string

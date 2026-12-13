@@ -199,6 +199,7 @@ final class EnvironmentTest extends TestCase
         set_transient(Meta::LOCK_PREFIX . '99', 'x', 600);
         set_transient('product_copy_llm.cooldown.abc', 'x', 600);
         set_transient('other_plugin_value', 'keep', 600);
+        set_transient(\IndianOpinion\WcProductCopy\Admin\Actions::flashKey(3), [['type' => 'success', 'message' => 'Settings saved.']], 60);
         (new Log())->add('test');
         (new Usage())->addCalls(1);
         product_copy_queue(product_copy_plan(['ids' => [$this->richProduct()]]));
