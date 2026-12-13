@@ -32,6 +32,16 @@ project follows [Semantic Versioning](https://semver.org/).
   prefixes above. Copy that says "iPhone17" when the facts say
   "iPhone16", or "PS4" for "PS5", no longer raises `unverified_number`.
 
+### Security
+
+- The generic provider's base URL is refused, at save and again before
+  any call, when its host is or resolves to a loopback, private,
+  link-local or reserved address, or is a local name such as `localhost`.
+  Before, any `http` or `https` URL was accepted and called with the API
+  key. A self-hosted model needs the new `PRODUCT_COPY_ALLOW_LOCAL_BASE_URL`
+  constant or `product_copy_allow_local_base_url` filter. This changes
+  behaviour for sites that point the generic provider at `localhost` (#14).
+
 ## [0.1.0] - 2026-11-18
 
 ### Added
