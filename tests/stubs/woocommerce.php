@@ -351,9 +351,22 @@ function as_get_scheduled_actions(array $query = [], string $return = 'objects')
  */
 function as_unschedule_all_actions(string $hook, array $args = [], string $group = ''): void
 {
+    // As in Action Scheduler: a bulk cancel by hook or by group only when
+    // args are empty and exactly one of hook and group is given; otherwise
+    // only actions whose args equal $args exactly.
+    $byHook = $args === [] && $hook !== '' && $group === '';
+    $byGroup = $args === [] && $group !== '' && $hook === '';
     $site = &WpState::site();
     foreach ($site['actions'] as $id => $action) {
-        if ($action['hook'] === $hook && ($group === '' || $action['group'] === $group) && $action['status'] === 'pending') {
+        if ($action['status'] !== 'pending') {
+            continue;
+        }
+        $match = match (true) {
+            $byHook => $action['hook'] === $hook,
+            $byGroup => $action['group'] === $group,
+            default => $action['hook'] === $hook && $action['group'] === $group && $action['args'] == $args,
+        };
+        if ($match) {
             $site['actions'][$id]['status'] = 'canceled';
         }
     }
