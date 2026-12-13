@@ -44,14 +44,14 @@ final class AdminTest extends TestCase
             'product_copy_api_key' => 'sk-secret-value-123',
         ]);
 
-        $this->assertStringContainsString('settings-updated=true', $url);
+        $this->assertStringNotContainsString('settings-updated', $url);
         $settings = $this->plugin()->settings->get();
         $this->assertSame('openai', $settings->provider());
         $this->assertSame(50, $settings->callCap(), 'An out-of-range cap keeps the default.');
         $this->assertNull($settings->costCap(), 'A cost cap without an assumed cost is refused.');
         $this->assertSame('Warm', $settings->tone());
         $this->assertSame('sk-secret-value-123', get_option(Credentials::OPTION));
-        $messages = array_column(\WpState::$settingsErrors, 'message');
+        $messages = array_column((array) get_transient(Actions::flashKey(\WpState::$user)), 'message');
         $this->assertContains('Daily call cap must be between 1 and 10,000.', $messages);
 
         $html = (new SettingsPage($this->plugin()))->html();
@@ -61,6 +61,33 @@ final class AdminTest extends TestCase
 
         $actions->saveSettings(['_pcnonce' => wp_create_nonce('product_copy_save_settings'), 'product_copy' => [], 'product_copy_clear_key' => '1']);
         $this->assertFalse(get_option(Credentials::OPTION));
+    }
+
+    /**
+     * Issue #12: the save message is this user's own flash. Core's shared
+     * settings_errors transient is neither written nor read, another
+     * administrator does not see or consume it, and it shows once.
+     */
+    public function testSettingsSaveMessageIsPerUserAndLeavesCoreSettingsErrorsAlone(): void
+    {
+        $core = [['setting' => 'general', 'code' => 'canary', 'message' => 'CORE CANARY', 'type' => 'success']];
+        set_transient('settings_errors', $core, 30);
+        $me = \WpState::$user;
+
+        (new Actions($this->plugin()))->saveSettings(['_pcnonce' => wp_create_nonce('product_copy_save_settings'), 'product_copy' => []]);
+        $this->assertSame($core, get_transient('settings_errors'), 'core message untouched');
+
+        // Another administrator opens the page: nothing of ours, nothing consumed.
+        \WpState::$user = $me + 1;
+        $this->assertSame('', (new SettingsPage($this->plugin()))->notices());
+        \WpState::$user = $me;
+
+        $html = (new SettingsPage($this->plugin()))->notices();
+        $this->assertStringContainsString('Settings saved.', $html);
+        $this->assertStringContainsString('notice-success', $html);
+        $this->assertSame('', (new SettingsPage($this->plugin()))->notices(), 'shown once');
+        $this->assertSame($core, get_transient('settings_errors'));
+        $this->assertSame([], \WpState::$settingsErrors);
     }
 
     public function testSwitchToggleNeedsNonceAndCapability(): void

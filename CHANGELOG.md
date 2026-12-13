@@ -8,6 +8,11 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Settings save: the "Settings saved." and validation messages now travel in
+  a per-user transient (`product_copy_flash_<user id>`) and show once on
+  the settings page. Before, they were written to core's shared
+  `settings_errors` transient, so another administrator could see and
+  consume them, and a pending core settings message was overwritten (#12).
 - Facts under ordinary price or stock labels ("Discounted price", "MRP",
   "Price in INR", "Stock level", "कीमत", "Prix", "価格"), with a price word
   in the key (`discounted_price`, `unitCost`), or with an amount or stock
