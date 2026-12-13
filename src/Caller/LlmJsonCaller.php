@@ -26,6 +26,7 @@ use IndianOpinion\LlmJson\Transport\Transport;
 use IndianOpinion\LlmJson\Transport\WordPressTransport;
 use IndianOpinion\WcProductCopy\Exception\GenerationException;
 use IndianOpinion\WcProductCopy\Exception\NotConfiguredException;
+use IndianOpinion\WcProductCopy\Security\HostGuard;
 use IndianOpinion\WcProductCopy\Settings;
 
 /**
@@ -162,6 +163,12 @@ final class LlmJsonCaller implements ModelCaller
             case 'generic':
                 if ($settings->baseUrl() === '') {
                     throw new NotConfiguredException('No base URL is set for the generic provider.', 'not_configured');
+                }
+                // Checked again at call time: the stored value may predate the
+                // check, or the name may now resolve elsewhere.
+                $problem = HostGuard::problem($settings->baseUrl());
+                if ($problem !== '') {
+                    throw new NotConfiguredException('The base URL is refused: ' . $problem . '.', 'not_configured');
                 }
                 return Provider::generic('generic', $settings->baseUrl(), $apiKey, $apiKey === '');
             default:

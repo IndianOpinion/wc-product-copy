@@ -104,6 +104,15 @@ final class Settings
             $errors[] = 'The base URL must start with http:// or https://.';
             $baseUrl = '';
         }
+        // A save resolves the name; loading the stored value only judges the
+        // literal host, so reading the settings never waits on DNS. The
+        // caller checks the resolved address again before any request.
+        $problem = $baseUrl === '' ? '' : Security\HostGuard::problem($baseUrl, $strict);
+        if ($problem !== '') {
+            $errors[] = 'The base URL is refused: ' . $problem . '. For a model on this machine or your own network, define '
+                . Security\HostGuard::CONSTANT . ' as true in wp-config.php.';
+            $baseUrl = '';
+        }
         $out['base_url'] = $baseUrl;
 
         $model = trim(self::str($input['model'] ?? ''));

@@ -96,6 +96,7 @@ Products > Copy settings. Option `product_copy_settings`.
 |---|---|---|
 | Generation switch | off | Also `wp product-copy pause` / `resume`. `PRODUCT_COPY_DISABLED` true forces it off. |
 | Provider | openrouter | `openrouter`, `openai` or `generic` (any chat completions endpoint, with a base URL). |
+| Base URL | none | Generic provider only. Refused when the host is, or resolves to, a loopback, private, link-local or reserved address, or is `localhost`, so the API key never goes to an internal service. For a model on this machine or your own network, define `PRODUCT_COPY_ALLOW_LOCAL_BASE_URL` as true, or return true from the `product_copy_allow_local_base_url` filter. |
 | Model | none | Any model the provider serves. |
 | API key | none | Stored in its own option, never printed back. `PRODUCT_COPY_API_KEY` wins. |
 | Route accepts images | off | Only matters with a caller that can send images; the built-in adapter is text-only. |
